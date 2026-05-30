@@ -24,23 +24,24 @@ def test_empty_value_skipped() -> None:
     assert tmux_env_args({"CLAUDE_CODE_OAUTH_TOKEN": ""}) == []
 
 
-def test_anthropic_key_forwarded() -> None:
-    assert tmux_env_args({"ANTHROPIC_API_KEY": "k"}) == ["-e", "ANTHROPIC_API_KEY=k"]
+def test_anthropic_api_key_never_forwarded() -> None:
+    # Auth policy: subscription only. An API key in the env is IGNORED, never
+    # forwarded — the engine must not silently switch the agent onto metered
+    # pay-per-token billing.
+    assert tmux_env_args({"ANTHROPIC_API_KEY": "k"}) == []
 
 
-def test_oauth_preferred_over_api_key() -> None:
-    # Forwarding both would let a stale API key override the fresh OAuth token.
+def test_oauth_forwarded_even_with_api_key_present() -> None:
+    # A stray API key alongside the OAuth token is dropped; only the
+    # subscription token is forwarded.
     out = tmux_env_args({"CLAUDE_CODE_OAUTH_TOKEN": "t", "ANTHROPIC_API_KEY": "k"})
     assert out == ["-e", "CLAUDE_CODE_OAUTH_TOKEN=t"]
 
 
-def test_api_key_only_when_no_oauth() -> None:
-    assert tmux_env_args({"ANTHROPIC_API_KEY": "k"}) == ["-e", "ANTHROPIC_API_KEY=k"]
-    # An empty OAuth var must not block the API-key fallback.
-    assert tmux_env_args({"CLAUDE_CODE_OAUTH_TOKEN": "", "ANTHROPIC_API_KEY": "k"}) == [
-        "-e",
-        "ANTHROPIC_API_KEY=k",
-    ]
+def test_empty_oauth_does_not_fall_back_to_api_key() -> None:
+    # An empty OAuth var falls through to ambient ~/.claude subscription auth,
+    # NOT to the API key.
+    assert tmux_env_args({"CLAUDE_CODE_OAUTH_TOKEN": "", "ANTHROPIC_API_KEY": "k"}) == []
 
 
 def test_unrelated_vars_ignored() -> None:

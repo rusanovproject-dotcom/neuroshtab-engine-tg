@@ -82,6 +82,13 @@ command -v codex || true
 At least one of `claude` or `codex` must exist. Also make sure the CLI is
 authenticated or configured for the same Linux user that will run the bot.
 
+**Authentication — subscription only.** This engine drives Claude Code on a
+Pro/Max **subscription**, never on an Anthropic API key. Authenticate with a
+subscription token from `claude setup-token` (passed to `deploy.sh` as
+`--cc-token`, or set as `CLAUDE_CODE_OAUTH_TOKEN`), or by choosing *"Claude
+account with subscription"* in `claude /login`. A pay-per-token
+`ANTHROPIC_API_KEY` is not supported and is ignored — do not configure one.
+
 ## Setup Option A: Agent-Assisted
 
 If you already have Claude Code or Codex on the VPS, this is the easiest path.

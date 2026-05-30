@@ -10,7 +10,13 @@
 #   deploy.sh --name <agent> --token <BOT_TOKEN> --users <id,id> \
 #             --brain-repo <git-url|local-path> --topics <thread:persona,...> \
 #             [--prefix <p->] [--proactivity] [--tz <TZ>] [--cc-token <OAUTH_TOKEN>] \
-#             [--lang en|ru] [--brand "<name>"] [--dry-run] [--skip-preflight]
+#             [--create-user] [--lang en|ru] [--brand "<name>"] [--dry-run] \
+#             [--skip-preflight]
+#
+# AUTH IS SUBSCRIPTION-ONLY. This engine runs Claude Code on a Pro/Max
+#   subscription token (CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`).
+#   An Anthropic API key (ANTHROPIC_API_KEY, pay-per-token) is never used,
+#   never offered, and never written by this script.
 #
 # --cc-token: long-lived Claude Code token from `claude setup-token` (Max/Pro
 #   subscription). Run `claude setup-token` once on this box, copy the printed
@@ -19,6 +25,13 @@
 #   ambient ~/.claude OAuth file (whose access token expires → 401). Strongly
 #   recommended; without it the agent uses ambient auth and will 401 when it
 #   lapses.
+#
+# --create-user: provision a DEDICATED OS account for the agent with FULL
+#   passwordless sudo (the canonical VPS model — a `cosmos` agent user), then
+#   run the agent as it. Creates the account if missing (useradd + sudoers
+#   drop-in), idempotent on re-run. Needs root (run via sudo). Target account
+#   is `cosmos` unless TG_RUN_USER names another. Without this flag the script
+#   never creates accounts — it uses an existing run-user as before.
 #
 # Host autodetect (no need to be `cosmos`): run-user defaults to `cosmos` if that
 #   account exists, else the current user; instance/brain dirs anchor to that
@@ -42,18 +55,27 @@
 # engine also warns at startup, but deploy.sh refuses the neutral default.
 set -euo pipefail
 
+# Pre-scan for --create-user before RUN_USER is resolved (the flag steers the
+# resolution toward the dedicated `cosmos` account). Also honoured via the
+# TG_CREATE_USER env var. The real flag is consumed again in the parse loop.
+CREATE_USER="${TG_CREATE_USER:-false}"
+for _a in "$@"; do [ "$_a" = "--create-user" ] && CREATE_USER="true"; done
+
 # ---- defaults --------------------------------------------------------------
 # RUN_USER resolution (order matters):
 #   1. explicit TG_RUN_USER always wins;
 #   2. `cosmos` if that account exists (our VPS);
-#   3. SUDO_USER — the human who ran `sudo deploy.sh`. CRITICAL: without this,
+#   3. with --create-user: the dedicated `cosmos` account (created below);
+#   4. SUDO_USER — the human who ran `sudo deploy.sh`. CRITICAL: without this,
 #      `sudo deploy.sh` on a fresh box (no cosmos) makes `id -un` return root,
 #      so the agent would run as root AND land in /root/agents where a non-sudo
 #      `agentctl` can't see it. SUDO_USER gives the real invoking user instead;
-#   4. the current user as a last resort.
+#   5. the current user as a last resort.
 if [ -n "${TG_RUN_USER:-}" ]; then
   RUN_USER="$TG_RUN_USER"
 elif id cosmos >/dev/null 2>&1; then
+  RUN_USER="cosmos"
+elif [ "$CREATE_USER" = "true" ]; then
   RUN_USER="cosmos"
 elif [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
   RUN_USER="$SUDO_USER"
@@ -89,7 +111,7 @@ NAME="" TOKEN="" USERS="" BRAIN_REPO="" TOPICS=""
 PREFIX="" PROACT="false" TZ_VAL="Asia/Novosibirsk"
 LANG_VAL="ru" BRAND="" DRY_RUN="false" CC_TOKEN="" SKIP_PREFLIGHT="false"
 
-usage() { sed -n '2,42p' "$0"; exit "${1:-0}"; }
+usage() { sed -n '2,55p' "$0"; exit "${1:-0}"; }
 
 # ---- parse flags -----------------------------------------------------------
 while [ $# -gt 0 ]; do
@@ -105,6 +127,7 @@ while [ $# -gt 0 ]; do
     --lang)        LANG_VAL="$2"; shift 2 ;;
     --brand)       BRAND="$2"; shift 2 ;;
     --cc-token)    CC_TOKEN="$2"; shift 2 ;;
+    --create-user) CREATE_USER="true"; shift ;;
     --dry-run)     DRY_RUN="true"; shift ;;
     --skip-preflight) SKIP_PREFLIGHT="true"; shift ;;
     -h|--help)     usage 0 ;;
@@ -174,7 +197,7 @@ preflight() {
   fi
 
   id "$RUN_USER" >/dev/null 2>&1 \
-    || { echo "  ✗ run-user '$RUN_USER' does not exist — create it, or pass TG_RUN_USER=<you>"; errs=$((errs+1)); }
+    || { echo "  ✗ run-user '$RUN_USER' does not exist — pass --create-user to have deploy.sh make it (with full sudo), create it yourself, or pass TG_RUN_USER=<you>"; errs=$((errs+1)); }
 
   # Running the agent as root is dangerous: it executes arbitrary Claude/Bash on
   # incoming chat. This only happens when invoked as literal root with no cosmos
@@ -220,6 +243,82 @@ preflight() {
   fi
   echo "    preflight ok — $warns warning(s)"
 }
+
+# ---- ensure the dedicated run-user exists with full privileges --------------
+# --create-user (or TG_CREATE_USER=true): provision a dedicated OS account for
+# the agent with FULL passwordless sudo — the canonical VPS model (a `cosmos`
+# agent user). Idempotent: re-running never duplicates the account or the
+# sudoers entry. Runs BEFORE preflight so its `id "$RUN_USER"` check passes.
+ensure_privileged_user() {
+  [ "$CREATE_USER" = "true" ] || return 0
+  # Never provision sudo for root — it already has everything, and a root
+  # drop-in is pure noise. Catch it before any mutation (preflight only warns).
+  if [ "$RUN_USER" = "root" ]; then
+    echo "  ✗ --create-user refuses to provision sudo for root — pass a non-root TG_RUN_USER, or omit it to use the dedicated 'cosmos' account." >&2
+    exit 3
+  fi
+  # Validate the name before it reaches useradd/usermod/sudoers, so a bad value
+  # fails legibly here instead of as a raw useradd error mid-run. (Only enforced
+  # on the create path — existing-user autodetect must not impose naming rules.)
+  case "$RUN_USER" in
+    ''|*[!a-z0-9_-]*|[!a-z_]*)
+      echo "  ✗ invalid run-user name '$RUN_USER' for --create-user — use lowercase letters/digits/_/- starting with a letter or _." >&2
+      exit 3 ;;
+  esac
+  if [ "$DRY_RUN" != "true" ] && [ "$(id -u)" -ne 0 ]; then
+    echo "  ✗ --create-user needs root — re-run with sudo." >&2; exit 3
+  fi
+  if id "$RUN_USER" >/dev/null 2>&1; then
+    # Footgun guard: --create-user is meant to stand up a DEDICATED agent
+    # account. If RUN_USER already exists and is NOT the canonical `cosmos`,
+    # refuse to silently hand it passwordless root — demand explicit intent.
+    if [ "$RUN_USER" != "cosmos" ] && [ "${TG_GRANT_SUDO_TO_EXISTING:-false}" != "true" ]; then
+      echo "  ✗ --create-user: user '$RUN_USER' already exists and is not the dedicated 'cosmos' account." >&2
+      echo "      Refusing to silently grant it full passwordless sudo. To do it deliberately," >&2
+      echo "      re-run with TG_GRANT_SUDO_TO_EXISTING=true, or omit TG_RUN_USER to use 'cosmos'." >&2
+      exit 3
+    fi
+    echo "==> run-user '$RUN_USER' exists — ensuring full sudo (idempotent)"
+  else
+    echo "==> creating dedicated run-user '$RUN_USER' (home + bash shell)"
+    run "useradd -m -s /bin/bash '$RUN_USER'"
+  fi
+  # Group membership: sudo (Debian/Ubuntu) or wheel (RHEL), whichever exists.
+  getent group sudo  >/dev/null 2>&1 && run "usermod -aG sudo  '$RUN_USER'" || true
+  getent group wheel >/dev/null 2>&1 && run "usermod -aG wheel '$RUN_USER'" || true
+  # Full passwordless sudo — "maximum access" per the deploy contract. Written
+  # to a dedicated 0440 drop-in and syntax-checked with `visudo -c` BEFORE
+  # install, so a malformed line can never lock sudo out of the box.
+  local sudoers="/etc/sudoers.d/90-tg-agent-$RUN_USER"
+  if [ "$DRY_RUN" = "true" ]; then
+    echo "[dry-run] would grant $RUN_USER full NOPASSWD sudo via $sudoers"
+  else
+    local tmp; tmp="$(mktemp)"
+    printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$RUN_USER" > "$tmp"
+    if visudo -cf "$tmp" >/dev/null 2>&1; then
+      install -m 0440 -o root -g root "$tmp" "$sudoers"
+      echo "    granted full passwordless sudo ($sudoers)"
+    else
+      rm -f "$tmp"
+      echo "  ✗ refusing to install a malformed sudoers entry for $RUN_USER" >&2
+      exit 3
+    fi
+    rm -f "$tmp"
+  fi
+  # The account now exists; re-anchor its real home and recompute the
+  # home-derived dirs (they were set earlier from the /home/$RUN_USER fallback,
+  # which is right on Debian/Ubuntu but can differ if /etc/default/useradd
+  # overrides HOME). Only the defaults are recomputed — explicit TG_* overrides
+  # win untouched.
+  RUN_HOME="$(getent passwd "$RUN_USER" 2>/dev/null | cut -d: -f6)"
+  RUN_HOME="${RUN_HOME:-/home/$RUN_USER}"
+  [ -z "${TG_AGENTS_BASE:-}" ] && AGENTS_BASE="$RUN_HOME/agents"
+  [ -z "${TG_BRAINS_BASE:-}" ] && BRAINS_BASE="$RUN_HOME/brains"
+  INST="$AGENTS_BASE/$NAME"
+  BRAIN="$BRAINS_BASE/$NAME"
+}
+
+ensure_privileged_user
 
 if [ "$SKIP_PREFLIGHT" = "true" ]; then
   echo "==> preflight skipped (--skip-preflight)"

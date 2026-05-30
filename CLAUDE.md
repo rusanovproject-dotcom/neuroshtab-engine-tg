@@ -7,6 +7,13 @@ Before editing, inspect the relevant files and keep changes scoped. Do not copy
 private prompts, private project knowledge, local runtime configs, secrets, or
 machine-specific deployment files into this repository.
 
+**Auth invariant (do not break).** This engine authenticates Claude Code via a
+Pro/Max **subscription** token only — `CLAUDE_CODE_OAUTH_TOKEN` from
+`claude setup-token`. Never add, document, suggest, or wire up Anthropic
+API-key (`ANTHROPIC_API_KEY`, pay-per-token) authentication anywhere — code,
+docs, env templates, deploy scripts, or onboarding. API-key auth is
+intentionally unsupported; a stray key must be ignored, never forwarded.
+
 Use the public project knowledge skill when you need architecture or release
 context:
 

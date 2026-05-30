@@ -83,6 +83,13 @@ command -v codex || true
 Должен существовать хотя бы один из `claude` или `codex`. Также убедитесь, что
 CLI залогинен или настроен под тем же Linux-user, который будет запускать бота.
 
+**Авторизация — только по подписке.** Движок работает с Claude Code по
+**подписке** Pro/Max, а не по API-ключу Anthropic. Авторизуйся токеном подписки
+из `claude setup-token` (передаётся в `deploy.sh` флагом `--cc-token` или
+кладётся в `CLAUDE_CODE_OAUTH_TOKEN`), либо выбери *«Claude account with
+subscription»* в `claude /login`. Платный `ANTHROPIC_API_KEY` не поддерживается
+и игнорируется — не настраивай его.
+
 ## Вариант Настройки A: Через Агента
 
 Если на VPS уже есть Claude Code или Codex, это самый простой путь.

@@ -43,30 +43,27 @@ logger = logging.getLogger(__name__)
 # and ~/.claude under that uid, this is not a privilege/cross-user leak. The
 # token is never logged.
 _OAUTH_ENV_VAR = "CLAUDE_CODE_OAUTH_TOKEN"
-_API_KEY_ENV_VAR = "ANTHROPIC_API_KEY"
 
 
 def tmux_env_args(environ: Mapping[str, str] | None = None) -> list[str]:
     """Build ``tmux new-session -e VAR=val`` args for the auth credential that
     is set and non-empty in the bot's environment.
 
-    Prefers ``CLAUDE_CODE_OAUTH_TOKEN``; forwards ``ANTHROPIC_API_KEY`` ONLY
-    when the OAuth token is absent. Forwarding both would let a stale API key
-    sitting in the environment override a freshly-set OAuth token (CC picks
-    one by its own precedence), silently re-introducing the auth failure this
-    function exists to prevent.
+    Auth policy — SUBSCRIPTION ONLY. The one supported credential is
+    ``CLAUDE_CODE_OAUTH_TOKEN`` from ``claude setup-token`` (a Pro/Max
+    subscription). An ``ANTHROPIC_API_KEY`` (pay-per-token) is deliberately
+    NOT forwarded and is ignored if present: this engine never runs the agent
+    on metered API billing, and a stray key in the environment must not be
+    able to silently switch it there.
 
-    Returns ``[]`` when neither is set — the session then falls back to
-    ambient ``~/.claude`` auth, preserving the pre-existing behaviour. Values
-    are never logged.
+    Returns ``[]`` when the OAuth token is unset — the session then falls back
+    to ambient ``~/.claude`` subscription auth, preserving the pre-existing
+    behaviour. Values are never logged.
     """
     env = os.environ if environ is None else environ
     oauth = env.get(_OAUTH_ENV_VAR)
     if oauth:
         return ["-e", f"{_OAUTH_ENV_VAR}={oauth}"]
-    api_key = env.get(_API_KEY_ENV_VAR)
-    if api_key:
-        return ["-e", f"{_API_KEY_ENV_VAR}={api_key}"]
     return []
 
 
