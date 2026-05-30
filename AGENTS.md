@@ -1,0 +1,26 @@
+# НейроШтаб — agent instructions
+
+НейроШтаб is a reusable Telegram bot runtime that bridges chat to Claude Code
+and Codex. This repository is the bot runtime, not a personal assistant repo.
+
+Before editing, inspect the relevant files and keep changes scoped. Do not copy
+private prompts, private project knowledge, local runtime configs, secrets, or
+machine-specific deployment files into this repository.
+
+Use the public project knowledge skill when you need architecture or release
+context:
+
+- `.codex/skills/project-knowledge/SKILL.md`
+
+Use `.codex/skills/bot-setup/SKILL.md` for installation, systemd autostart,
+language, commands, and operator troubleshooting. Use
+`.codex/skills/topic-setup/SKILL.md` for Telegram forum topic wiring.
+
+Run the standard checks before final handoff:
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src/ mcp-servers/bot/server.py
+uv run pytest
+```

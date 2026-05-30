@@ -1,0 +1,16 @@
+{
+  "topics": {
+    "{{THREAD}}": {
+      "name": "{{NAME}}",
+      "type": "assistant",
+      "mode": "free",
+      "cwd": "{{BRAIN}}",
+      "mcp_config": null,
+      "stream_mode": "live",
+      "exec_mode": "tmux",
+      "engine": "claude",
+      "model": null
+    }
+  },
+  "routing": {}
+}
