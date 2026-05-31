@@ -248,6 +248,21 @@ Use absolute paths for `cwd` and `mcp_config`. Set `mcp_config` to `null`
 unless you already have a real MCP config file for that project. Do not commit
 your real `topic_config.json`.
 
+## Office: one agent, a whole office, a deployer agent
+
+A live AI office grows on top of the engine, in three pictures:
+
+1. **One agent, one bot** — the basic path (`deploy/QUICKSTART.ru.md`).
+2. **A whole office in one bot** — a forum supergroup where each thread is its own
+   agent with its own working dir (`topic_config.json`: `thread_id → agent`).
+3. **A deployer agent (bootstrap)** — the first agent, with full server access
+   (`--create-user` + a privileged `tg-agent-power@` unit), which then deploys
+   every other agent **from chat**. A ready generic brain lives in
+   `examples/deployer-agent/`.
+
+Full architecture, the `NoNewPrivileges` caveat, and the privileged-mode security
+model — see **`docs/OFFICE.ru.md`**.
+
 ## Prompt Modes
 
 Prompt files live in `src/telegram_bot/prompts/`.
