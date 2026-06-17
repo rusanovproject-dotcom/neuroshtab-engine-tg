@@ -135,7 +135,7 @@ async def _start() -> None:
         dedup_path=Path(settings.project_root) / settings.tmux_sessions_dir / "handoff_dedup.json",
     )
     transcriber = Transcriber(settings)
-    forward_batcher = ForwardBatcher(bot=bot)
+    forward_batcher = ForwardBatcher(bot=bot, transcriber=transcriber)
 
     async def _process_queue_item(
         channel_key: ChannelKey,
