@@ -89,6 +89,23 @@ subscription token from `claude setup-token` (passed to `deploy.sh` as
 account with subscription"* in `claude /login`. A pay-per-token
 `ANTHROPIC_API_KEY` is not supported and is ignored — do not configure one.
 
+## Running Locally on macOS (no VPS needed)
+
+A VPS is the recommended 24/7 setup, but it is **not required**. The bot uses
+long polling (outbound connection only) — no domain, no webhook, no open
+ports. It runs fine on the same Mac where Claude Code / Codex is installed:
+
+1. Follow Setup Option A or B below, skipping anything about `systemd` or
+   servers.
+2. Use `exec_mode: subprocess` (no tmux needed), or install tmux with
+   `brew install tmux` for `exec_mode: tmux`.
+3. Start the bot with `uv run telegram-bot` and keep the terminal open.
+
+**Honest limitation:** the bot lives only while your Mac is awake. Laptop
+sleeps — bot sleeps. Keep it awake during a work session with `caffeinate -i`.
+If you need true 24/7, move to a VPS later (see QUICKSTART) — the config
+carries over.
+
 ## Setup Option A: Agent-Assisted
 
 If you already have Claude Code or Codex on the VPS, this is the easiest path.
