@@ -94,8 +94,8 @@ account with subscription"* in `claude /login`. A pay-per-token
 If you already have Claude Code or Codex on the VPS, this is the easiest path.
 
 ```bash
-git clone https://github.com/rusanovproject-dotcom/neuroshtab.git
-cd neuroshtab
+git clone https://github.com/rusanovproject-dotcom/neuroshtab-engine-tg.git
+cd neuroshtab-engine-tg
 uv sync
 ```
 
@@ -129,8 +129,8 @@ whether to install a systemd service.
 Clone and install:
 
 ```bash
-git clone https://github.com/rusanovproject-dotcom/neuroshtab.git
-cd neuroshtab
+git clone https://github.com/rusanovproject-dotcom/neuroshtab-engine-tg.git
+cd neuroshtab-engine-tg
 uv sync
 cp .env.example .env
 cp topic_config.example.json topic_config.json

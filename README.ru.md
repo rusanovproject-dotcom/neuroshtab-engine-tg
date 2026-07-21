@@ -95,8 +95,8 @@ subscription»* в `claude /login`. Платный `ANTHROPIC_API_KEY` не по
 Если на VPS уже есть Claude Code или Codex, это самый простой путь.
 
 ```bash
-git clone https://github.com/rusanovproject-dotcom/neuroshtab.git
-cd neuroshtab
+git clone https://github.com/rusanovproject-dotcom/neuroshtab-engine-tg.git
+cd neuroshtab-engine-tg
 uv sync
 ```
 
@@ -130,8 +130,8 @@ systemd service.
 Склонируйте репозиторий и установите зависимости:
 
 ```bash
-git clone https://github.com/rusanovproject-dotcom/neuroshtab.git
-cd neuroshtab
+git clone https://github.com/rusanovproject-dotcom/neuroshtab-engine-tg.git
+cd neuroshtab-engine-tg
 uv sync
 cp .env.example .env
 cp topic_config.example.json topic_config.json
