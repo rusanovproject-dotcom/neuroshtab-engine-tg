@@ -24,8 +24,10 @@ Before changing files, ask the user:
 - Private chat only, or a Telegram supergroup with forum topics?
 
 If the user asked for a full setup and does not answer, choose conservative
-defaults: `BOT_LANG=en`, default engine `claude`, systemd for a server, and
-private chat first.
+defaults: `BOT_LANG=en`, default engine `claude`, and private chat first. For
+the run mode, detect the OS: on macOS (or any machine without systemd) default
+to the foreground run below — do **not** attempt systemd/`sudo`; use systemd
+only on a Linux server.
 
 ## Requirements
 
@@ -115,7 +117,9 @@ tells the user to install Claude Code or Codex.
 ## Systemd Autostart
 
 Use systemd on a Linux server when the bot should start on boot and restart if
-it crashes.
+it crashes. **macOS has no systemd — skip this entire section and use the
+foreground run above instead (keep the terminal open, or run `caffeinate -i`
+to stop the Mac from sleeping).**
 
 Create `/etc/systemd/system/neuroshtab-bot.service`:
 
