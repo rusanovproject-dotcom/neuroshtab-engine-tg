@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     # Brand name shown in the welcome message (ui.start_welcome).
     # Set BOT_BRAND_NAME in .env so the engine code stays brand-neutral.
     bot_brand_name: str = "this bot"
+    # Default agent engine for chats/topics that do not set "engine"
+    # explicitly (including private chat, where /engine is unavailable).
+    # "claude" or "codex". Set DEFAULT_ENGINE=codex in .env to run Codex
+    # in a private chat without any topic config.
+    default_engine: str = "claude"
 
 
 @functools.lru_cache(maxsize=1)

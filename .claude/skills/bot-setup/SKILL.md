@@ -290,10 +290,12 @@ Runtime checks:
   logs, and network access.
 - Russian/English text did not change: set `BOT_LANG=en` or `BOT_LANG=ru` and
   restart the process.
-- Claude or Codex not found: install at least one CLI for the same Linux user
-  that runs systemd, use a PATH where systemd can find it, then restart the
-  bot. If both are installed, topics prefer Claude Code unless configured
-  otherwise.
+- Claude or Codex not found: make sure the CLI is on the `PATH` of whoever
+  runs the bot, then restart it. On macOS that is simply your own shell — run
+  `which claude` in the same terminal you start the bot from. On a Linux
+  server, install the CLI for the same user that runs systemd and use a PATH
+  systemd can see. If both are installed, topics prefer Claude Code unless
+  configured otherwise.
 - Voice messages do not transcribe: create a Deepgram API key, set
   `DEEPGRAM_API_KEY` in `.env`, and restart.
 - `/mode`, `/engine`, `/stream`, `/resume` do nothing in private chat: these are

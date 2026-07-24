@@ -42,6 +42,26 @@ Engine = Literal["claude", "codex"]
 _VALID_ENGINES: set[str] = {"claude", "codex"}
 _DEFAULT_ENGINE: Engine = "claude"
 _MODEL_OVERRIDE_RE = re.compile(r"^[A-Za-z0-9._:-]{1,80}$")
+
+
+def _resolve_default_engine() -> Engine:
+    """Default engine for topics/chats without an explicit "engine".
+
+    Read from Settings (which loads .env on every run mode, unlike a raw
+    os.environ lookup that only sees .env under systemd). Falls back to
+    "claude" if unset, invalid, or Settings cannot be built (e.g. tests
+    importing this module without a full env).
+    """
+    try:
+        from telegram_bot.core.config import get_settings
+
+        raw = get_settings().default_engine
+    except Exception:
+        raw = _DEFAULT_ENGINE
+    raw = (raw or _DEFAULT_ENGINE).strip().lower()
+    return raw if raw in _VALID_ENGINES else _DEFAULT_ENGINE  # type: ignore[return-value]
+
+
 _CORE_PROMPT_MODES: set[str] = {"task", "knowledge", "free", "project", "blog"}
 
 _valid_modes_cache: tuple[int, set[str]] = (-1, set())
@@ -93,6 +113,7 @@ def _default_topic() -> TopicSettings:
         mcp_config=None,
         stream_mode=_DEFAULT_STREAM_MODE,
         exec_mode=_DEFAULT_EXEC_MODE,
+        engine=_resolve_default_engine(),
     )
 
 
@@ -252,15 +273,16 @@ class TopicConfig:
                 else:
                     exec_mode = raw_exec_mode  # type: ignore[assignment]
 
-                raw_engine = value.get("engine", _DEFAULT_ENGINE)
+                default_engine = _resolve_default_engine()
+                raw_engine = value.get("engine", default_engine)
                 if not isinstance(raw_engine, str) or raw_engine not in _VALID_ENGINES:
                     logger.warning(
                         "Invalid engine %r for topic %d, falling back to %r",
                         raw_engine,
                         thread_id,
-                        _DEFAULT_ENGINE,
+                        default_engine,
                     )
-                    engine: Engine = _DEFAULT_ENGINE
+                    engine: Engine = default_engine
                 else:
                     engine = raw_engine  # type: ignore[assignment]
 
